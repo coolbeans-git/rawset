@@ -27,3 +27,19 @@ Only one: if an older build stored a routine-editor draft inside S.cur (edit fla
 - [ ] Swipe app from recents mid-workout, reopen: workout, sets, notes, elapsed time intact
 - [ ] Edit a routine while a workout is active: workout unaffected
 - [ ] Rest timer visible on all tabs while resting (note: persistence and background notification are Phase 2)
+
+## v0.2.1 fix: Android back gesture
+v0.2.0 relied on the Capacitor App plugin's backButton event, which did not fire on a real phone (in-app buttons worked, gesture did not).
+v0.2.1 removes that listener and uses Android's built-in WebView back behaviour, driven by browser history:
+- every layer (tab other than Stats, screen, modal) has one history entry; system back pops one entry and the app applies the matching step
+- in-app back buttons (top-bar ‹, modal ‹ and ⊠) go through the same path, so there is one mechanism
+- modals opened from a parent menu show a ‹ button that returns to that menu; ⊠ closes the whole modal
+- at the Stats root: first back shows a toast, second back within 2 s exits (uses the App plugin's exitApp; if that is unavailable, press back once more)
+- Settings shows a BACK DEBUG line (depth, history length, pops, plugin Y/N) to help diagnose problems
+
+### Device test for the fix
+1. Settings top line says BUILD 0.2.1 (confirms you installed the new build)
+2. Start workout > exercise menu > Add warm up sets > swipe back x3: menu, workout, tabs
+3. ROUTINES tab > swipe back: Stats
+4. Stats > swipe back once: toast; again within 2 s: app closes
+5. Reopen: still on Stats, workout still running
