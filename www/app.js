@@ -10,13 +10,20 @@ function pop(){NAV.pop();const y=SY.pop()||0;view();scrollTo(0,y)}
 function unwk(){const i=NAV.findIndex(x=>x.k=='wk');if(i>=0){NAV.splice(i,1);SY.splice(i,1)}}
 function resume(){if(S.cur&&!NAV.some(x=>x.k=='wk'))push('wk')}
 const edSig=()=>JSON.stringify([S.ed.name,S.ed.items]),dirtyEd=()=>S.ed&&edSig()!==S.ed.base;
-let lastBack=0;const AP=(()=>{try{return window.Capacitor&&Capacitor.registerPlugin?Capacitor.registerPlugin('App'):null}catch(e){return null}})();
-function goBack(){if(MODAL){const u=MODAL.up;u?u():cm();return}
+let lastBack=0,HD=(history.state&&history.state.d)||0,ignorePop=0,POPS=0,noRepush=0,st_=0;const VER='0.2.1';
+const AP=(()=>{try{return window.Capacitor&&Capacitor.registerPlugin?Capacitor.registerPlugin('App'):null}catch(e){return null}})();
+const want=()=>1+(S.tab!='st'?1:0)+NAV.length+(MODAL?1:0);
+function sync(){st_=0;if(noRepush){if(want()>1)noRepush=0;else return}const w=want();
+if(HD<w){while(HD<w)history.pushState({d:++HD},'')}else if(HD>w){const n=HD-w;ignorePop++;HD=w;history.go(-n)}}
+function schedSync(){if(!st_)st_=setTimeout(sync,0)}
+addEventListener('popstate',e=>{if(ignorePop>0){ignorePop--;return}POPS++;HD=e.state&&e.state.d!=null?e.state.d:0;logicBack();schedSync()});
+function logicBack(){if(MODAL){const u=MODAL.up;u?u():cm();return}
 const t=tp_();if(t){if(t.k=='ed'){if(dirtyEd())return edAsk();S.ed=null;save()}pop();return}
 if(S.tab!='st'){S.tab='st';save();view();scrollTo(0,0);return}
-const n=Date.now();if(n-lastBack<2000){try{AP&&AP.exitApp?AP.exitApp():window.close()}catch(e){}}else{lastBack=n;toast('PRESS BACK AGAIN TO EXIT',1800,1)}}
+const n=Date.now();if(n-lastBack<2000)doExit();else{lastBack=n;toast('PRESS BACK AGAIN TO EXIT',1800,1)}}
+function doExit(){noRepush=1;try{AP&&AP.exitApp&&AP.exitApp()}catch(e){}setTimeout(()=>toast('PRESS BACK ONCE MORE TO EXIT',2500,1),500)}
+function goBack(){const s=POPS;history.back();setTimeout(()=>{if(POPS===s){logicBack();schedSync()}},150)}
 function edAsk(){M(`<div class="ex">UNSAVED ROUTINE</div><p style="margin:10px 0">SAVE CHANGES BEFORE LEAVING?</p><button class="y" onclick="cm();saveR()">SAVE</button><button class="r" onclick="cm();S.ed=null;save();pop()">DISCARD</button><button onclick="cm()">KEEP EDITING</button>`)}
-try{AP&&AP.addListener('backButton',goBack)}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 function dock(){const a=$('#ai'),c=S.cur;if(!c||(tp_()&&tp_().k=='wk')){a.style.display='none';return}
 const d=c.items.reduce((x,i)=>x+i.sets.filter(s=>s.done).length,0),n=c.items.reduce((x,i)=>x+i.sets.length,0);
@@ -25,12 +32,12 @@ if(S.cur&&S.cur.edit){S.ed=S.cur;S.cur=null}S.tab='st';
 const num=v=>parseFloat(v)||0,fmt=s=>{s=Math.max(0,Math.floor(s));const h=s/3600|0,m=s%3600/60|0;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
 const COL=['#2B4BFF','#FF3B1F','#00C46A','#B44CFF','#FF8A00'];let rest=null,tpop=null;
 function toast(h,ms=2600,q){const t=$('#t');t.innerHTML=h;t.style.display='block';clearTimeout(tpop);tpop=setTimeout(()=>t.style.display='none',ms);!q&&navigator.vibrate&&navigator.vibrate([80,40,80])}
-let MODAL=null;function M(h,up){MODAL={up};$('#mc').innerHTML=h;$('#m').style.display='flex'}function cm(){MODAL=null;$('#m').style.display='none'}
+let MODAL=null;function M(h,up){MODAL={up};schedSync();const b=$('#mb');if(b)b.style.visibility=up?'visible':'hidden';$('#mc').innerHTML=h;$('#m').style.display='flex'}function cm(){MODAL=null;schedSync();$('#m').style.display='none'}
 const LN=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;
 async function live(body){try{const L=LN();if(!L)return;await L.schedule({notifications:[{id:1,title:'RAWSET // LIVE',body,ongoing:true,autoCancel:false}]})}catch(e){}}
 async function unlive(){try{const L=LN();L&&await L.cancel({notifications:[{id:1}]})}catch(e){}}
 function prev(ex){for(let i=S.ws.length-1;i>=0;i--){const it=S.ws[i].items.find(x=>x.ex==ex);if(it)return it.sets.filter(s=>s.t!='W'&&s.done)}return[]}
-function view(){while(tp_()&&((tp_().k=='ed'&&!S.ed)||(tp_().k=='wk'&&!S.cur))){NAV.pop();SY.pop()}const t=tp_();$('#app').innerHTML=t?wk(t.k=='ed'?S.ed:S.cur):home();if(!t)gen();dock()}
+function view(){while(tp_()&&((tp_().k=='ed'&&!S.ed)||(tp_().k=='wk'&&!S.cur))){NAV.pop();SY.pop()}const t=tp_();$('#app').innerHTML=t?wk(t.k=='ed'?S.ed:S.cur):home();if(!t)gen();dock();schedSync()}
 function home(){const w=S.ws,wkl=w.filter(x=>Date.now()-x.end<6048e5),sets=wkl.reduce((a,x)=>a+x.sets,0),T=S.tab,n2=String(w.length%100).padStart(2,'0');
 return`<header><canvas id="gen"></canvas><small>RSET // ORBITAL-07<br>LOG.BUFFER ${w.length}<br>WK.SETS ${sets}<br>${code(w.length*7+sets)}</small><h1>/${n2[0]}<br>${n2[1]}</h1></header><main>
 <div class="row" style="margin-bottom:12px">${[['st','STATS'],['log','HISTORY'],['rt','ROUTINES'],['wk','WEEK']].map(([k,l])=>`<button style="flex:1;padding:10px 2px;font-size:12px" class="${T==k?'k':''}" onclick="S.tab='${k}';save();view()">${l}</button>`).join('')}</div>${T=='rt'?rtTab():T=='wk'?wkTab():T=='log'?logTab():statsTab()}</main>`}
@@ -176,7 +183,7 @@ function saveW(){const c=S.cur;c.items.forEach(i=>i.sets=i.sets.filter(s=>s.done
 if(!c.items.length){cm();return toast('NOTHING LOGGED')}c.end=Date.now();c.sets=0;c.vol=0;c.prs=0;c.items.forEach(i=>i.sets.forEach(s=>{c.sets++;if(s.t!='W')c.vol+=num(s.kg)*num(s.reps);c.prs+=s.pr?1:0}));
 S.ws.push(c);S.cur=null;rest=null;save();unlive();cm();unwk();view();scrollTo(0,0);toast('WORKOUT SAVED // '+c.sets+' SETS')}
 function disc(){if(confirm('DISCARD THIS WORKOUT?')){S.cur=null;rest=null;unwk();save();unlive();view();scrollTo(0,0)}}
-function cfg(){const c=S.cfg;M(`<div class="ex">SETTINGS</div><div class="lbl">UNIT</div><button onclick="sc('u',S.cfg.u=='kg'?'lb':'kg')">${c.u} (TAP TO SWITCH)</button><div class="lbl">DEFAULT REST (S)</div><input type="number" value="${c.rest}" onchange="sc('rest',num(this.value),1)">
+function cfg(){const c=S.cfg;M(`<div class="ex">SETTINGS</div><div class="lbl">BUILD ${VER} · BACK DEPTH ${HD}/${want()} · HIST ${history.length} · POPS ${POPS} · PLUGIN ${AP?'Y':'N'}</div><div class="lbl">UNIT</div><button onclick="sc('u',S.cfg.u=='kg'?'lb':'kg')">${c.u} (TAP TO SWITCH)</button><div class="lbl">DEFAULT REST (S)</div><input type="number" value="${c.rest}" onchange="sc('rest',num(this.value),1)">
 <div class="lbl">BAR WEIGHT</div><input type="number" value="${c.bar}" onchange="sc('bar',num(this.value),1)"><div class="lbl">WARM-UP ROUNDING</div><input type="number" step=".25" value="${c.round}" onchange="sc('round',num(this.value),1)">
 <div class="lbl">WARM-UP FORMULA % × REPS, COMMA-SEPARATED</div><input value="${c.wu.map(x=>x.join('x')).join(',')}" onchange="S.cfg.wu=this.value.split(',').map(x=>x.split('x').map(num)).filter(x=>x[0]&&x[1]);save()">
 <button onclick="sc('rpe',!S.cfg.rpe)">RPE COLUMN: ${c.rpe?'ON':'OFF'}</button><button onclick="exp()">⇩ EXPORT BACKUP (SHARE)</button><button onclick="imM=1;$('#imp').click()">⇧ IMPORT · MERGE INTO CURRENT</button><button class="r" onclick="imM=0;$('#imp').click()">⇧ IMPORT · REPLACE EVERYTHING</button><input id="imp" type="file" accept=".json,application/json" hidden onchange="imp(this)">`)}
