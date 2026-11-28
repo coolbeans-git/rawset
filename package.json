@@ -1,6 +1,6 @@
 {
   "name": "rawset",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "description": "RAWSET - open-source neobrutalist workout logger for Android",
   "license": "MIT",
   "scripts": {
